@@ -1,17 +1,19 @@
 package transformer
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/Azure/sonic-mgmt-common/translib/db"
+	"github.com/Azure/sonic-mgmt-common/translib/ocbinds"
 	log "github.com/golang/glog"
+	ygot "github.com/openconfig/ygot/ygot"
 	"strconv"
 	"strings"
 )
 
 const (
 	OC_COMPONENT_TBL = "OC_COMPONENT"
-	OCH_TBL          = "OCH"
 	TRANSCEIVER_TBL  = "TRANSCEIVER"
 )
 
@@ -32,6 +34,9 @@ func init() {
 	XlateFuncBind("DbToYang_pfm_transceiver_key_xfmr", DbToYang_pfm_transceiver_key_xfmr)
 
 	XlateFuncBind("pfm_post_xfmr", pfm_post_xfmr)
+
+	/* Get Namespace transformer for components container*/
+	XlateFuncBind("pfm_get_namespace_xfmr", pfm_get_namespace_xfmr)
 
 }
 
@@ -189,7 +194,7 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 	// ---------- CREATE ----------
 	if inParams.oper == CREATE {
 		if strings.Contains(inParams.requestUri, "components") {
-			for _, table := range []string{OCH_TBL, TRANSCEIVER_TBL} {
+			for _, table := range []string{TRANSCEIVER_TBL} {
 				if retDbDataMap[table] == nil || len(retDbDataMap[table]) == 0 {
 					continue
 				}
@@ -226,10 +231,6 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 		// Determine table based on URI (similar to original logic)
 		var tableTsName string
 		switch {
-		case strings.Contains(inParams.requestUri, "OCH") && !strings.Contains(inParams.requestUri, "optical-channel"):
-			tableTsName = OCH_TBL
-		case strings.Contains(inParams.requestUri, "OCH") && strings.Contains(inParams.requestUri, "optical-channel"):
-			tableTsName = OC_COMPONENT_TBL
 		case strings.Contains(inParams.requestUri, "TRANSCEIVER") && strings.Contains(inParams.requestUri, "transceiver"):
 			tableTsName = OC_COMPONENT_TBL
 		case strings.Contains(inParams.requestUri, "TRANSCEIVER") && !strings.Contains(inParams.requestUri, "transceiver"):
@@ -258,4 +259,109 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 	}
 	log.Infof("pfm_post_xfmr: Updated dbDataMap: %+v", retDbDataMap)
 	return nil
+}
+
+// pfm_get_namespace_xfmr returns the namespace(s) that serve a request on the
+// components container. A request for a single component is routed to the
+// namespace of that component; a request carrying several components is split
+// per namespace; anything else is sent to all namespaces ("*").
+var pfm_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]NamespacePayload, error) {
+
+	log.Infof("pfm_get_namespace_xfmr: inParams:%v ", inParams)
+
+	// Request addressed to one component (key present in the URI).
+	pathInfo := NewPathInfo(inParams.uri)
+	key := pathInfo.Var("name")
+	if key != "" && key != "*" {
+		dbName := db.GetMDBNameFromEntity(key)
+		log.Infof("pfm_get_namespace_xfmr: key: %v dbName: %v", key, dbName)
+
+		payloads := []map[string]interface{}{}
+		if len(inParams.body) > 0 {
+			var raw interface{}
+			if err := json.Unmarshal(inParams.body, &raw); err != nil {
+				return nil, err
+			}
+			switch val := raw.(type) {
+			case map[string]interface{}:
+				payloads = append(payloads, val)
+			case []interface{}:
+				for _, item := range val {
+					m, ok := item.(map[string]interface{})
+					if !ok {
+						return nil, fmt.Errorf("Invalid JSON payload: %v", string(inParams.body))
+					}
+					payloads = append(payloads, m)
+				}
+			default:
+				return nil, fmt.Errorf("Unsupported JSON structure in payload")
+			}
+		}
+		return []NamespacePayload{{Namespace: dbName, Payloads: payloads, Key: key}}, nil
+	}
+
+	// Request carrying several components: split them per namespace.
+	type payloadWithKey struct {
+		payload map[string]interface{}
+		key     string
+	}
+	nsPayloadMap := make(map[string][]payloadWithKey)
+
+	var containerPrefix string
+	if inParams.body != nil {
+		bodyStr := string(inParams.body)
+		if idx := strings.Index(bodyStr, "["); idx != -1 {
+			containerPrefix = strings.TrimRight(bodyStr[:idx], ": \t\r\n")
+		}
+	}
+
+	if inParams.ygRoot != nil && containerPrefix != "" {
+		if deviceObj, ok := (*inParams.ygRoot).(*ocbinds.Device); ok && deviceObj.Components != nil {
+			for compName, comp := range deviceObj.Components.Component {
+				dbName := db.GetMDBNameFromEntity(compName)
+
+				entityJson, err := ygot.EmitJSON(comp, &ygot.EmitJSONConfig{
+					Format:         ygot.RFC7951,
+					Indent:         "",
+					SkipValidation: true,
+				})
+				if err != nil {
+					log.Errorf("pfm_get_namespace_xfmr: failed to marshal component %v: %v", compName, err)
+					continue
+				}
+
+				openBraces := strings.Count(containerPrefix, "{")
+				finalJson := fmt.Sprintf("%s:[%s]%s", containerPrefix, entityJson, strings.Repeat("}", openBraces))
+
+				var finalMap map[string]interface{}
+				if err := json.Unmarshal([]byte(finalJson), &finalMap); err != nil {
+					log.Errorf("pfm_get_namespace_xfmr: failed to unmarshal payload for %v: %v", compName, err)
+					continue
+				}
+				nsPayloadMap[dbName] = append(nsPayloadMap[dbName], payloadWithKey{payload: finalMap, key: compName})
+			}
+		}
+	}
+
+	if len(nsPayloadMap) == 0 {
+		log.Infof("pfm_get_namespace_xfmr: no specific key found, using '*' to include all namespaces")
+		return []NamespacePayload{{Namespace: "*", Payloads: []map[string]interface{}{}, Key: "*"}}, nil
+	}
+
+	var result []NamespacePayload
+	for ns, list := range nsPayloadMap {
+		nsPayloads := make([]map[string]interface{}, 0, len(list))
+		for _, pwk := range list {
+			nsPayloads = append(nsPayloads, pwk.payload)
+		}
+		result = append(result, NamespacePayload{
+			Namespace: ns,
+			Payloads:  []map[string]interface{}{mergeNsPayloads(nsPayloads)},
+			Key:       list[0].key,
+			Commited:  false,
+		})
+	}
+
+	log.Infof("pfm_get_namespace_xfmr: Final result: %+v", result)
+	return result, nil
 }
