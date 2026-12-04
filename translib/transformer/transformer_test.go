@@ -42,6 +42,24 @@ var filehandle *os.File
 var ygSchema *ytypes.Schema
 var rclientDBNum map[db.DBNum]*redis.Client
 
+// hostDBName is the default (host) multi-DB namespace.
+var hostDBName = "host"
+
+// rclientMdb holds the redis clients of every multi-DB namespace, per DB number.
+// rclientNs holds the ConfigDB redis client of every multi-DB namespace.
+var rclientMdb map[string]map[db.DBNum]*redis.Client
+var rclientNs map[string]*redis.Client
+
+// getMdbNames returns the namespaces that the slot based entities (slot N ->
+// asic N-1) of the tests are mapped to. For a single asic setup that is "host".
+func getMdbNames() []string {
+	names := db.GetMultiDbNames()
+	if len(names) > 1 {
+		return names[1:]
+	}
+	return names
+}
+
 func getDBOptions(dbNo db.DBNum, isWriteDisabled bool) db.Options {
 	var opt db.Options
 
@@ -145,6 +163,35 @@ func prepareDb() bool {
 		return false
 	}
 
+	rclientDBNum[db.StateDB] = getDbClient(int(db.StateDB))
+	if rclientDBNum[db.StateDB] == nil {
+		fmt.Printf("error in getDbClient(int(db.StateDB)")
+		return false
+	}
+
+	return prepareMdbClients()
+}
+
+/* Prepares the database clients of all the multi-DB namespaces. */
+func prepareMdbClients() bool {
+	rclientMdb = make(map[string]map[db.DBNum]*redis.Client)
+	rclientNs = make(map[string]*redis.Client)
+	for _, ns := range db.GetMultiDbNames() {
+		if ns == hostDBName {
+			rclientMdb[ns] = rclientDBNum
+		} else {
+			rclientMdb[ns] = make(map[db.DBNum]*redis.Client)
+			for _, dbNum := range []db.DBNum{db.CountersDB, db.ConfigDB, db.ApplDB, db.StateDB} {
+				c := db.RedisClientForOptions(db.Options{DBNo: dbNum, MDBName: ns})
+				if c == nil {
+					fmt.Printf("error in getting redis client for namespace %v DB %v", ns, dbNum)
+					return false
+				}
+				rclientMdb[ns][dbNum] = c
+			}
+		}
+		rclientNs[ns] = rclientMdb[ns][db.ConfigDB]
+	}
 	return true
 }
 
@@ -180,12 +227,28 @@ func teardown() error {
 			db.CloseRedisClient(rclientDBNum[dbNum])
 		}
 	}
+	for ns, clients := range rclientMdb {
+		if ns == hostDBName {
+			continue
+		}
+		for _, c := range clients {
+			db.CloseRedisClient(c)
+		}
+	}
 
 	return nil
 }
 
 func loadDB(dbNum db.DBNum, mpi map[string]interface{}) {
-	client := rclientDBNum[dbNum]
+	loadMdbDB(hostDBName, dbNum, mpi)
+}
+
+func unloadDB(dbNum db.DBNum, mpi map[string]interface{}) {
+	unloadMdbDB(hostDBName, dbNum, mpi)
+}
+
+func loadMdbDB(dbName string, dbNum db.DBNum, mpi map[string]interface{}) {
+	client := rclientMdb[dbName][dbNum]
 	opts := getDBOptions(dbNum, false)
 	for key, fv := range mpi {
 		switch fv.(type) {
@@ -205,8 +268,8 @@ func loadDB(dbNum db.DBNum, mpi map[string]interface{}) {
 	}
 }
 
-func unloadDB(dbNum db.DBNum, mpi map[string]interface{}) {
-	client := rclientDBNum[dbNum]
+func unloadMdbDB(dbName string, dbNum db.DBNum, mpi map[string]interface{}) {
+	client := rclientMdb[dbName][dbNum]
 	opts := getDBOptions(dbNum, false)
 	for key, fv := range mpi {
 		switch fv.(type) {

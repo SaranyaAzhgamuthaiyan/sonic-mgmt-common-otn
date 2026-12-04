@@ -1,0 +1,37 @@
+{
+  "names": {
+    "AMPLIFIER-1-1-1": "asic0"
+  },
+  "rules": [
+    {
+      "match": "^AMPLIFIER-\\d+-(\\d+)-",
+      "slot_group": 1,
+      "slot_offset": 0
+    },
+    {
+      "match": "^ATTENUATOR-\\d+-(\\d+)-",
+      "slot_group": 1,
+      "slot_offset": 0
+    },
+    {
+      "match": "^(?:OCM|APS|OTDR|PORT|TRANSCEIVER|OSC|OCH)-\\d+-(\\d+)-",
+      "slot_group": 1,
+      "slot_offset": 0
+    },
+    {
+      "match": "^(?:CH|MODE)(\\d+)\\d\\d$",
+      "slot_group": 1,
+      "slot_offset": 0
+    },
+    {
+      "match": "^(\\d+)\\d\\d(?:\\|\\d+\\|\\d+)?$",
+      "slot_group": 1,
+      "slot_offset": 0
+    },
+    {
+      "match": "^[A-Z]+(\\d+)-",
+      "slot_group": 1,
+      "slot_offset": 1
+    }
+  ]
+}

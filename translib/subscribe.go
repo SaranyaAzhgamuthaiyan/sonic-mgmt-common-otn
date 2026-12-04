@@ -171,15 +171,8 @@ func init() {
 func fetchDbNames(path string, clientVer Version) ([]string, error) {
 	var nameSpaces []string
 
-	app, appInfo, err := getAppModule(path, clientVer)
+	app, _, err := getAppModule(path, clientVer)
 	if err != nil {
-		return nil, err
-	}
-
-	// The app needs the request bound to the path (ygotRoot/body) for
-	// getNamespace to find the namespace of a keyed path, as Get does.
-	opts := appOptions{}
-	if err = appInitialize(app, appInfo, path, nil, &opts, GET); err != nil {
 		return nil, err
 	}
 
