@@ -1067,4 +1067,513 @@ module openconfig-terminal-device-annot {
       }
     }
 
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel {
+    deviate add {
+	    sonic-ext:subscribe-on-change "enable";
+	    sonic-ext:table-name "OCH";
+	    sonic-ext:key-transformer "component_key_xfmr";
+    }    
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:config {
+    deviate add {
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:config/oc-opt-term:frequency {
+    deviate add {
+      sonic-ext:field-name "frequency";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:config/oc-opt-term:target-output-power {
+    deviate add {
+      sonic-ext:field-name "target-output-power";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:config/oc-opt-term:operational-mode {
+    deviate add {
+      sonic-ext:field-name "operational-mode";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state {
+    deviate add {
+	    sonic-ext:db-name "STATE_DB";
+	    sonic-ext:table-name "OCH_TABLE";
+	    sonic-ext:key-transformer "component_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:frequency {
+    deviate add {
+      sonic-ext:field-name "frequency";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:target-output-power {
+    deviate add {
+      sonic-ext:field-name "target-output-power";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:operational-mode {
+    deviate add {
+      sonic-ext:field-name "operational-mode";
+    }
+  }
+
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:chromatic-dispersion {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_chromatic_dispersion_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:chromatic-dispersion/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:chromatic-dispersion/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:chromatic-dispersion/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:chromatic-dispersion/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:chromatic-dispersion/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:chromatic-dispersion/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:chromatic-dispersion/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-mode-dispersion {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_pmd_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-mode-dispersion/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-mode-dispersion/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-mode-dispersion/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";
+    }
+  }
+
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-mode-dispersion/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-mode-dispersion/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-mode-dispersion/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-mode-dispersion/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:second-order-polarization-mode-dispersion {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_second_pmd_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:second-order-polarization-mode-dispersion/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:second-order-polarization-mode-dispersion/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:second-order-polarization-mode-dispersion/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:second-order-polarization-mode-dispersion/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:second-order-polarization-mode-dispersion/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:second-order-polarization-mode-dispersion/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:second-order-polarization-mode-dispersion/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-dependent-loss {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_pd_loss_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-dependent-loss/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-dependent-loss/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-dependent-loss/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-dependent-loss/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-dependent-loss/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-dependent-loss/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:polarization-dependent-loss/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";
+    }
+  }
+
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:osnr {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_osnr_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:osnr/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:osnr/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:osnr/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:osnr/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:osnr/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:osnr/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:osnr/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:carrier-frequency-offset {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_cfo_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:carrier-frequency-offset/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:carrier-frequency-offset/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:carrier-frequency-offset/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:carrier-frequency-offset/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:carrier-frequency-offset/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:carrier-frequency-offset/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:carrier-frequency-offset/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:output-power {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_output_power_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:output-power/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:output-power/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:output-power/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";	 
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:output-power/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:output-power/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:output-power/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:output-power/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:input-power {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_input_power_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:input-power/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:input-power/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:input-power/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:input-power/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:input-power/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:input-power/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:input-power/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:laser-bias-current {
+    deviate add {
+      sonic-ext:db-name "COUNTERS_DB";
+      sonic-ext:table-name "OCH";
+      sonic-ext:key-transformer "och_laser_bias_counter_key_xfmr";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:laser-bias-current/oc-opt-term:instant {
+    deviate add {
+      sonic-ext:field-name "instant";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:laser-bias-current/oc-opt-term:avg {
+    deviate add {
+      sonic-ext:field-name "avg";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:laser-bias-current/oc-opt-term:min {
+    deviate add {
+      sonic-ext:field-name "min";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:laser-bias-current/oc-opt-term:max {
+    deviate add {
+      sonic-ext:field-name "max";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:laser-bias-current/oc-opt-term:interval {
+    deviate add {
+      sonic-ext:field-name "interval";
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:laser-bias-current/oc-opt-term:min-time {
+    deviate add {
+      sonic-ext:field-name "min-time";	  
+    }
+  }
+
+  deviation /oc-platform:components/oc-platform:component/oc-opt-term:optical-channel/oc-opt-term:state/oc-opt-term:laser-bias-current/oc-opt-term:max-time {
+    deviate add {
+      sonic-ext:field-name "max-time";	  
+    }
+  }
 }

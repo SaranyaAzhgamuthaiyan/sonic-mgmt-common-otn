@@ -134,10 +134,6 @@ func init() {
 	XlateFuncBind("YangToDb_otn_qvalue_counter_key_xfmr", YangToDb_otn_qvalue_counter_key_xfmr)
 	XlateFuncBind("DbToYang_otn_qvalue_counter_key_xfmr", DbToYang_otn_qvalue_counter_key_xfmr)
 
-	// Override the existing function with the new implementation
-	// Uncomment the below line to override the existing GetNamespaceFunc
-	// td_get_namespace_xfmr = customOcGetNamespaceFunc
-
 	/* Get Namespace transformer for platform table*/
 	XlateFuncBind("td_get_namespace_xfmr", td_get_namespace_xfmr)
 
@@ -173,7 +169,7 @@ var DbToYang_logical_channel_key_xfmr KeyXfmrDbToYang = func(inParams XfmrParams
 	// Removing the CH from the key since in yang,
 	// only index value is key
 	// EG: CH103(redis table key) - 103(yang list key)
-	index := strings.Replace(inParams.key, "CH", "", -1)
+	index := strings.TrimPrefix(inParams.key, "CH")
 	nKey, err := strconv.ParseUint(index, 10, 32)
 	if err != nil {
 		log.Errorf("Error in parsing key %s: %v", index, err)
@@ -212,7 +208,7 @@ var DbToYang_logical_channel_field_xfmr FieldXfmrDbtoYang = func(inParams XfmrPa
 			index = indexValues[0]
 		}
 	} else {
-		index = strings.Replace(inParams.key, "CH", "", -1)
+		index = strings.TrimPrefix(inParams.key, "CH")
 	}
 
 	nKey, err := strconv.ParseUint(index, 10, 32)
@@ -249,7 +245,7 @@ var DbToYang_ethernet_counters_key_xfmr KeyXfmrDbToYang = func(inParams XfmrPara
 	rmap := make(map[string]interface{}, 1)
 
 	log.Infof("DbToYang_ethernet_counters_key_xfmr: ", inParams.key)
-	key := strings.Replace(inParams.key, "CH", "", -1)
+	key := strings.TrimPrefix(inParams.key, "CH")
 	TableKeys := strings.Split(key, ":")
 
 	if len(TableKeys) >= 2 {
@@ -421,7 +417,7 @@ var DbToYang_ass_logical_field_xfmr FieldXfmrDbtoYang = func(inParams XfmrParams
 	TableKeys := strings.Split(key, "|")
 
 	if len(TableKeys) >= 2 {
-		lindex := strings.Replace(TableKeys[0], "CH", "", -1)
+		lindex := strings.TrimPrefix(TableKeys[0], "CH")
 		lKey, err := strconv.ParseUint(lindex, 10, 32)
 		if err != nil {
 			log.Errorf("Error in parsing key %s: %v", lindex, err)
@@ -499,7 +495,7 @@ func otnKeyDbtoYang(inParams XfmrParams) (map[string]interface{}, error) {
 	// Removing the CH from the key since in yang,
 	// only index value is key
 	// EG: CH103(redis table key) - 103(yang list key)
-	index := strings.Replace(inParams.key, "CH", "", -1)
+	index := strings.TrimPrefix(inParams.key, "CH")
 	nKey, err := strconv.ParseUint(index, 10, 32)
 	if err != nil {
 		log.Errorf("Error in parsing key %s: %v", index, err)
@@ -855,28 +851,6 @@ var DbToYang_och_laser_bias_counter_key_xfmr KeyXfmrDbToYang = func(inParams Xfm
 	return rmap, err
 }
 
-// Function to process key and generate dbName based on the type of key
-func getDbNameFromKey(key interface{}) (string, error) {
-	var dbName string
-
-	switch v := key.(type) {
-	case uint32:
-		dbName = db.GetMDBNameFromEntity(v)
-
-	case uint16:
-		dbName = db.GetMDBNameFromEntity(v)
-
-	case string:
-		dbName = db.GetMDBNameFromEntity(v)
-
-	default:
-		log.Errorf("Unsupported key type: %v", key)
-		return "", fmt.Errorf("unsupported key type: %T", key)
-	}
-
-	return dbName, nil
-}
-
 func getTerminalDeviceRootObj(s *ygot.GoStruct) *ocbinds.OpenconfigTerminalDevice_TerminalDevice {
 	deviceObj := (*s).(*ocbinds.Device)
 	return deviceObj.TerminalDevice
@@ -923,22 +897,13 @@ var td_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]Namesp
 	}
 
 	if key != "" && key != "*" {
-		// Convert key to appropriate type before passing to GetMDBNameFromEntity
+		// Namespace lookup is string-only (entity_namespace.json); input validation
+		// is done by the YANG types, so no integer parsing here.
 		if isKeyIndex {
-			nKey, err := strconv.ParseUint(key, 10, 32)
-			if err != nil {
-				log.Errorf("Error parsing key %s: %v", key, err)
-				return nil, err
-			}
-			dbName = db.GetMDBNameFromEntity(uint32(nKey))
 			key = "CH" + key
+			dbName = db.GetMDBNameFromEntity(key)
 		} else if isKeyModeId {
-			nKey, err := strconv.ParseUint(key, 10, 16)
-			if err != nil {
-				log.Errorf("Error parsing key %s: %v", key, err)
-				return nil, err
-			}
-			dbName = db.GetMDBNameFromEntity(uint16(nKey))
+			dbName = db.GetMDBNameFromEntity("MODE" + key)
 		} else {
 			dbName = db.GetMDBNameFromEntity(key)
 		}
@@ -1014,10 +979,10 @@ var td_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]Namesp
 				case reflect.String:
 					dbName = db.GetMDBNameFromEntity(key.String())
 				case reflect.Uint32:
-					dbName = db.GetMDBNameFromEntity(uint32(key.Uint()))
+					dbName = db.GetMDBNameFromEntity("CH" + strconv.FormatUint(key.Uint(), 10))
 					isKeyIndex = true
 				case reflect.Uint16:
-					dbName = db.GetMDBNameFromEntity(uint16(key.Uint()))
+					dbName = db.GetMDBNameFromEntity("MODE" + strconv.FormatUint(key.Uint(), 10))
 				default:
 					log.Infof("Unexpected key type: %s", key.Kind())
 					continue
@@ -1096,28 +1061,17 @@ var td_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]Namesp
 
 	var result []NamespacePayload
 	for ns, pwkList := range nsPayloadMap {
-		var mergedInstances []interface{}
 		var firstKey string
-		var listKey string
+		var nsPayloads []map[string]interface{}
 
 		for i, pwk := range pwkList {
 			if i == 0 {
 				firstKey = pwk.key
-				for k := range pwk.payload {
-					listKey = k
-					break
-				}
 			}
-			if listVal, ok := pwk.payload[listKey]; ok {
-				if instances, ok := listVal.([]interface{}); ok {
-					mergedInstances = append(mergedInstances, instances...)
-				}
-			}
+			nsPayloads = append(nsPayloads, pwk.payload)
 		}
 
-		mergedMap := map[string]interface{}{
-			listKey: mergedInstances,
-		}
+		mergedMap := mergeNsPayloads(nsPayloads)
 
 		result = append(result, NamespacePayload{
 			Namespace: ns,
@@ -1129,15 +1083,6 @@ var td_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]Namesp
 
 	log.Infof("td_get_namespace_xfmr: Final result: %+v", result)
 	return result, nil
-}
-
-// Define a new implementation for GetNamespaceFunc
-func customOcGetNamespaceFunc(inParams XfmrParams) ([]NamespacePayload, error) {
-
-	// Your custom implementation here
-	nameSpaceList, err := oa_name_get_namespace_xfmr(inParams)
-
-	return nameSpaceList, err
 }
 
 var terminal_device_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
