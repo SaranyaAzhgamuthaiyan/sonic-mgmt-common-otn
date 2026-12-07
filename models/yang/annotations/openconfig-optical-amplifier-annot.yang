@@ -754,7 +754,7 @@ module openconfig-optical-amplifier-annot {
     deviation /oc-opt-amp:optical-amplifier/oc-opt-amp:supervisory-channels/oc-opt-amp:supervisory-channel/oc-opt-amp:state/oc-opt-amp:input-power {
       deviate add {
         sonic-ext:db-name "COUNTERS_DB";
-        sonic-ext:table-name "OSC";
+        sonic-ext:table-name "OTN_OSC";
         sonic-ext:key-transformer "osc_input_power_counter_key_xfmr";
       }
     }
@@ -804,7 +804,7 @@ module openconfig-optical-amplifier-annot {
     deviation /oc-opt-amp:optical-amplifier/oc-opt-amp:supervisory-channels/oc-opt-amp:supervisory-channel/oc-opt-amp:state/oc-opt-amp:output-power {
       deviate add {
         sonic-ext:db-name "COUNTERS_DB";
-        sonic-ext:table-name "OSC";
+        sonic-ext:table-name "OTN_OSC";
         sonic-ext:key-transformer "osc_output_power_counter_key_xfmr";
       }
     }
@@ -854,11 +854,11 @@ module openconfig-optical-amplifier-annot {
     deviation /oc-opt-amp:optical-amplifier/oc-opt-amp:supervisory-channels/oc-opt-amp:supervisory-channel/oc-opt-amp:state/oc-opt-amp:laser-bias-current {
       deviate add {
         sonic-ext:db-name "COUNTERS_DB";
-        sonic-ext:table-name "OSC";
+        sonic-ext:table-name "OTN_OSC";
         sonic-ext:key-transformer "osc_laser_bias_current_counter_key_xfmr";
       }
     }
-    deviation /oc-opt-amp:optical-amplifier/oc-opt-amp:supervisory-channels/oc-opt-amp:supervisory-channel/oc-opt-amp:state/oc-opt-amp:laser-bias-current/oc-opt-amp:instant {
+    deviation /oc-opt-amp:optical-amplifier/oc-opt-amp:supervisory-channels/oc-opt-amp:supervisory-channel/oc-opt-amp:state/oc-opt-amp:laser-bias-current/oc-opt-amp:instant  {
       deviate add {
         sonic-ext:field-name "instant";
       }

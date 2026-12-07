@@ -39,10 +39,6 @@ func init() {
 	XlateFuncBind("YangToDb_oa_name_field_xfmr", YangToDb_oa_name_field_xfmr)
 	XlateFuncBind("DbToYang_oa_name_field_xfmr", DbToYang_oa_name_field_xfmr)
 
-	// Override the existing function with the new implementation
-	// Uncomment the below line to override the existing GetNamespaceFunc
-	// oa_name_get_namespace_xfmr = customGetNamespaceFunc
-
 	/* Get Namespace transformer for AMPLIFIER table*/
 	XlateFuncBind("oa_name_get_namespace_xfmr", oa_name_get_namespace_xfmr)
 
@@ -480,15 +476,6 @@ func getAmplifierRootObj(s *ygot.GoStruct) *ocbinds.OpenconfigOpticalAmplifier_O
 	return deviceObj.OpticalAmplifier
 }
 
-// Define a new implementation for GetNamespaceFunc
-func customGetNamespaceFunc(inParams XfmrParams) ([]NamespacePayload, error) {
-
-	// Your custom implementation here
-	nameSpaceList, err := oa_name_get_namespace_xfmr(inParams)
-
-	return nameSpaceList, err
-}
-
 var oa_name_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]NamespacePayload, error) {
 	// Struct to hold payload and associated key
 	type payloadWithKey struct {
@@ -513,7 +500,7 @@ var oa_name_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]N
 	log.Infof("oa_name_get_namespace_xfmr: key: %v", key)
 
 	if len(key) > 0 && key != "*" {
-		dbName := db.GetMDBNameFromOtnOpticalEntity(key)
+		dbName := db.GetMDBNameFromEntity(key)
 		log.Infof("oa_name_get_namespace_xfmr: dbName: %v", dbName)
 
 		var raw interface{}
@@ -575,7 +562,7 @@ var oa_name_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]N
 
 			for _, key := range val.MapKeys() {
 				entity := val.MapIndex(key).Interface()
-				dbName := db.GetMDBNameFromOtnOpticalEntity(key.String())
+				dbName := db.GetMDBNameFromEntity(key.String())
 
 				ygotStruct, ok := entity.(ygot.ValidatedGoStruct)
 				if !ok {

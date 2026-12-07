@@ -104,7 +104,7 @@ func Test_amplifier_config_state_counter_DB_key(t *testing.T) {
 					"validity":         "incomplete",
 				},
 			},
-			"OSC": map[string]interface{}{
+			"OTN_OSC": map[string]interface{}{
 				fmt.Sprintf("OSC-1-%d-2_OutputPower:15_pm_current", idx+1): map[string]interface{}{
 					"interval":         "900000000000",
 					"starttime":        "1709251200000000000",
@@ -145,8 +145,8 @@ func Test_amplifier_config_state_counter_DB_key(t *testing.T) {
 		unloadMdbDB(dbName, db.StateDB, cleanupstatetbl)
 
 		cleanupcountertbl = map[string]interface{}{
-			"OTN_OA": map[string]interface{}{fmt.Sprintf("AMPLIFIER-1-%d-2_ActualGain:15_pm_current", idx+1): ""},
-			"OSC":    map[string]interface{}{fmt.Sprintf("OSC-1-%d-2_OutputPower:15_pm_current", idx+1): ""},
+			"OTN_OA":  map[string]interface{}{fmt.Sprintf("AMPLIFIER-1-%d-2_ActualGain:15_pm_current", idx+1): ""},
+			"OTN_OSC": map[string]interface{}{fmt.Sprintf("OSC-1-%d-2_OutputPower:15_pm_current", idx+1): ""},
 		}
 		unloadMdbDB(dbName, db.CountersDB, cleanupcountertbl)
 	}
