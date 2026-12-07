@@ -14,29 +14,25 @@ import (
 
 func init() {
 
-	/* Key transformer for MEDIA_CHANNEL table*/
+	/* Key transformer for OTN_WSS table*/
 	XlateFuncBind("YangToDb_media_channel_key_xfmr", YangToDb_media_channel_key_xfmr)
 	XlateFuncBind("DbToYang_media_channel_key_xfmr", DbToYang_media_channel_key_xfmr)
 
-	/*Field transformer for MEDIA_CHANNEL table*/
+	/*Field transformer for OTN_WSS table*/
 	XlateFuncBind("YangToDb_media_channel_field_xfmr", YangToDb_media_channel_field_xfmr)
 	XlateFuncBind("DbToYang_media_channel_field_xfmr", DbToYang_media_channel_field_xfmr)
 
-	/* Key transformer for MEDIA_CHANNEL_DISTRIBUTION table*/
+	/* Key transformer for OTN_WSS_POWER_SPECTRUM table*/
 	XlateFuncBind("YangToDb_media_channel_distribution_key_xfmr", YangToDb_media_channel_distribution_key_xfmr)
 	XlateFuncBind("DbToYang_media_channel_distribution_key_xfmr", DbToYang_media_channel_distribution_key_xfmr)
 
-	/* Field transformer for MEDIA_CHANNEL_DISTRIBUTION table*/
+	/* Field transformer for OTN_WSS_POWER_SPECTRUM table*/
 	XlateFuncBind("YangToDb_media_channel_lf_field_xfmr", YangToDb_media_channel_lf_field_xfmr)
 	XlateFuncBind("DbToYang_media_channel_lf_field_xfmr", DbToYang_media_channel_lf_field_xfmr)
 	XlateFuncBind("YangToDb_media_channel_uf_field_xfmr", YangToDb_media_channel_uf_field_xfmr)
 	XlateFuncBind("DbToYang_media_channel_uf_field_xfmr", DbToYang_media_channel_uf_field_xfmr)
 
-	// Override the existing function with the new implementation
-	// Uncomment the below line to override the existing GetNamespaceFunc
-	// media_channel_get_namespace_xfmr = customMcGetNamespaceFunc
-
-	/* Get Namespace transformer for MEDIA_CHANNEL table*/
+	/* Get Namespace transformer for OTN_WSS table*/
 	XlateFuncBind("media_channel_get_namespace_xfmr", media_channel_get_namespace_xfmr)
 	XlateFuncBind("media_channel_post_xfmr", media_channel_post_xfmr)
 
@@ -197,14 +193,7 @@ var media_channel_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams
 
 	if len(keyStr) > 0 && keyStr != "*" {
 
-		keyUint64, err := strconv.ParseUint(keyStr, 10, 32)
-		if err != nil {
-			log.Errorf("Invalid key format: %v", keyStr)
-			return nil, fmt.Errorf("Invalid key format: %v", keyStr)
-		}
-		key := uint32(keyUint64)
-
-		dbName := db.GetMDBNameFromEntity(key)
+		dbName := db.GetMDBNameFromEntity(keyStr)
 		log.Infof("media_channel_get_namespace_xfmr: dbName: %v", dbName)
 
 		var raw map[string]interface{}
@@ -221,13 +210,13 @@ var media_channel_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams
 		} else {
 			payloads = []map[string]interface{}{} //delete purpose instead of nil used empty payload for consistency
 		}
-		log.Infof("based on the key return %v=dbName %v=key", dbName, key)
+		log.Infof("based on the key return %v=dbName %v=key", dbName, keyStr)
 		return []NamespacePayload{
 			{
 				Namespace: dbName,
 				Payloads:  payloads,
 
-				Key: fmt.Sprintf("%d", key),
+				Key: keyStr,
 			},
 		}, nil
 	}
@@ -244,7 +233,6 @@ var media_channel_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams
 
 	if inParams.ygRoot != nil {
 		mediaChannel := getMediaChannelObj(inParams.ygRoot)
-
 		printPayloads := func(entities interface{}) {
 			val := reflect.ValueOf(entities)
 			if val.Kind() != reflect.Map {
@@ -254,7 +242,7 @@ var media_channel_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams
 
 			for _, key := range val.MapKeys() {
 				entity := val.MapIndex(key).Interface()
-				dbName := db.GetMDBNameFromEntity(key.Interface())
+				dbName := db.GetMDBNameFromEntity(strconv.FormatUint(key.Uint(), 10))
 
 				ygotStruct, ok := entity.(ygot.ValidatedGoStruct)
 				if !ok {
@@ -292,7 +280,7 @@ var media_channel_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams
 			}
 		}
 
-		if mediaChannel.MediaChannels.Channel != nil {
+		if mediaChannel != nil && mediaChannel.MediaChannels != nil && mediaChannel.MediaChannels.Channel != nil {
 			printPayloads(mediaChannel.MediaChannels.Channel)
 		}
 	}
@@ -364,16 +352,16 @@ var media_channel_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 
 	if inParams.oper == DELETE {
 
-		if retDbDataMap["MEDIA_CHANNEL_DISTRIBUTION"] == nil {
-			retDbDataMap["MEDIA_CHANNEL_DISTRIBUTION"] = make(map[string]db.Value)
+		if retDbDataMap["OTN_WSS_POWER_SPECTRUM"] == nil {
+			retDbDataMap["OTN_WSS_POWER_SPECTRUM"] = make(map[string]db.Value)
 		}
 
 		if lowerFrequency != "" && upperFrequency != "" && index != "" {
-			mediaChannelTs := &db.TableSpec{Name: "MEDIA_CHANNEL_DISTRIBUTION"}
+			mediaChannelTs := &db.TableSpec{Name: "OTN_WSS_POWER_SPECTRUM"}
 			mediaChannelKeys, err := inParams.d.GetKeys(mediaChannelTs)
 			log.Infof("media_channel_get_namespace_xfmr: %v", mediaChannelKeys)
 			if err != nil {
-				log.Errorf("Error retrieving keys from MEDIA_CHANNEL table: %v", err)
+				log.Errorf("Error retrieving keys from OTN_WSS table: %v", err)
 				return err
 			}
 
@@ -395,17 +383,17 @@ var media_channel_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 
 			for _, distributionKey := range mediaChannelDistributionKeys {
 				// Mark specific key for deletion
-				retDbDataMap["MEDIA_CHANNEL_DISTRIBUTION"][distributionKey] = db.Value{}
+				retDbDataMap["OTN_WSS_POWER_SPECTRUM"][distributionKey] = db.Value{}
 			}
 
-			log.Infof("media_channel_post_xfmr: marked delete for index=%s in MEDIA_CHANNEL_DISTRIBUTION", index)
+			log.Infof("media_channel_post_xfmr: marked delete for index=%s in OTN_WSS_POWER_SPECTRUM", index)
 
 		} else if lowerFrequency == "" && upperFrequency == "" && index != "" {
-			mediaChannelTs := &db.TableSpec{Name: "MEDIA_CHANNEL_DISTRIBUTION"}
+			mediaChannelTs := &db.TableSpec{Name: "OTN_WSS_POWER_SPECTRUM"}
 			mediaChannelKeys, err := inParams.d.GetKeys(mediaChannelTs)
 			log.Infof("media_channel_get_namespace_xfmr: %v", mediaChannelKeys)
 			if err != nil {
-				log.Errorf("Error retrieving keys from MEDIA_CHANNEL table: %v", err)
+				log.Errorf("Error retrieving keys from OTN_WSS table: %v", err)
 				return err
 			}
 
@@ -427,27 +415,18 @@ var media_channel_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 
 			for _, distributionKey := range mediaChannelDistributionKeys {
 				// Mark specific key for deletion
-				retDbDataMap["MEDIA_CHANNEL_DISTRIBUTION"][distributionKey] = db.Value{}
+				retDbDataMap["OTN_WSS_POWER_SPECTRUM"][distributionKey] = db.Value{}
 			}
 
-			log.Infof("media_channel_post_xfmr: marked delete for index=%s in MEDIA_CHANNEL_DISTRIBUTION", index)
+			log.Infof("media_channel_post_xfmr: marked delete for index=%s in OTN_WSS_POWER_SPECTRUM", index)
 
 		} else {
-			log.Info("media_channel_post_xfmr:Deleting all entries in MEDIA_CHANNEL_DISTRIBUTION table")
+			log.Info("media_channel_post_xfmr:Deleting all entries in OTN_WSS_POWER_SPECTRUM table")
 			// Reset per-table map to indicate delete-all
-			retDbDataMap["MEDIA_CHANNEL_DISTRIBUTION"] = make(map[string]db.Value)
+			retDbDataMap["OTN_WSS_POWER_SPECTRUM"] = make(map[string]db.Value)
 		}
 	}
 
 	log.Infof("media_channel_post_xfmr:retDbDataMap:%v", retDbDataMap)
 	return nil
-}
-
-// Define a new implementation for GetNamespaceFunc
-func customMcGetNamespaceFunc(inParams XfmrParams) ([]NamespacePayload, error) {
-
-	// Your custom implementation here
-	nameSpaceList, err := media_channel_get_namespace_xfmr(inParams)
-
-	return nameSpaceList, err
 }

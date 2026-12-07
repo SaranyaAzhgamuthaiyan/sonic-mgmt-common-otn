@@ -21,7 +21,7 @@ module openconfig-wavelength-router-annot {
 
     deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels {
       deviate add {
-        sonic-ext:table-name "MEDIA_CHANNEL";
+        sonic-ext:table-name "OTN_WSS";
       }
     }
 
@@ -134,7 +134,7 @@ module openconfig-wavelength-router-annot {
     deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wave-router:channel/oc-wave-router:state {
       deviate add {
         sonic-ext:db-name "STATE_DB";
-        sonic-ext:table-name "MEDIA_CHANNEL_TABLE";
+        sonic-ext:table-name "OTN_WSS_TABLE";
         sonic-ext:key-transformer "media_channel_key_xfmr";
      }
     }
@@ -245,7 +245,7 @@ module openconfig-wavelength-router-annot {
     }
     deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wave-router:channel/oc-wave-router:source {
       deviate add {
-       //sonic-ext:table-name "MEDIA_CHANNEL";
+       //sonic-ext:table-name "OTN_WSS";
       }
     }
 
@@ -263,7 +263,7 @@ module openconfig-wavelength-router-annot {
     deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wave-router:channel/oc-wave-router:source/oc-wave-router:state {
       deviate add {
         sonic-ext:db-name "STATE_DB";
-        sonic-ext:table-name "MEDIA_CHANNEL_TABLE";
+        sonic-ext:table-name "OTN_WSS_TABLE";
         sonic-ext:key-transformer "media_channel_key_xfmr";
       }
     }
@@ -292,7 +292,7 @@ deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wav
     deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wave-router:channel/oc-wave-router:dest/oc-wave-router:state {
       deviate add {
         sonic-ext:db-name "STATE_DB";
-        sonic-ext:table-name "MEDIA_CHANNEL_TABLE";
+        sonic-ext:table-name "OTN_WSS_TABLE";
         sonic-ext:key-transformer "media_channel_key_xfmr";
       }
     }
@@ -310,7 +310,7 @@ deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wav
 
     deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wave-router:channel/oc-wave-router:spectrum-power-profile/oc-wave-router:distribution {
       deviate add {
-        sonic-ext:table-name "MEDIA_CHANNEL_DISTRIBUTION";
+        sonic-ext:table-name "OTN_WSS_POWER_SPECTRUM";
         sonic-ext:key-transformer "media_channel_distribution_key_xfmr";
       }
     }
@@ -351,7 +351,7 @@ deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wav
     deviation /oc-wave-router:wavelength-router/oc-wave-router:media-channels/oc-wave-router:channel/oc-wave-router:spectrum-power-profile/oc-wave-router:distribution/oc-wave-router:state {
       deviate add {
         sonic-ext:db-name "STATE_DB";
-        sonic-ext:table-name "MEDIA_CHANNEL_DISTRIBUTION_TABLE";
+        sonic-ext:table-name "OTN_WSS_POWER_SPECTRUM_TABLE";
         sonic-ext:key-transformer "media_channel_distribution_key_xfmr";
       }
     }

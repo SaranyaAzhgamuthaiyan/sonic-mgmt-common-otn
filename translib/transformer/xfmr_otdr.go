@@ -21,10 +21,6 @@ func init() {
 	XlateFuncBind("YangToDb_otdr_name_field_xfmr", YangToDb_otdr_name_field_xfmr)
 	XlateFuncBind("DbToYang_otdr_name_field_xfmr", DbToYang_otdr_name_field_xfmr)
 
-	// Override the existing function with the new implementation
-	// Uncomment the below line to override the existing GetNamespaceFunc
-	// otdr_get_namespace_xfmr = customOtdrGetNamespaceFunc
-
 	/* Get Namespace transformer for OTDR table*/
 	XlateFuncBind("otdr_get_namespace_xfmr", otdr_get_namespace_xfmr)
 
@@ -524,13 +520,4 @@ var otdr_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]Name
 	}
 
 	return result, nil
-}
-
-// Define a new implementation for GetNamespaceFunc
-func customOtdrGetNamespaceFunc(inParams XfmrParams) ([]NamespacePayload, error) {
-
-	// Your custom implementation here
-	nameSpaceList, err := otdr_get_namespace_xfmr(inParams)
-
-	return nameSpaceList, err
 }

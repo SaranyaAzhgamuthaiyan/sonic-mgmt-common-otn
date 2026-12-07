@@ -20,13 +20,13 @@ func Test_channel_monitor_config_state_DB_key(t *testing.T) {
 		/* channel_monitor config DB test */
 		t.Log("\n\n+++++++++++++ Performing Get on configDB channel monitor Key ++++++++++++")
 		pre_req_map = map[string]interface{}{
-			"OCM": map[string]interface{}{
+			"OTN_OCM": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-2", idx+1): map[string]interface{}{
 					"monitor-port": "test_monitor_port",
 				},
 			},
 		}
-		loadDB(dbName, db.ConfigDB, pre_req_map)
+		loadMdbDB(dbName, db.ConfigDB, pre_req_map)
 		expected_get_json = []string{
 			fmt.Sprintf("{\"openconfig-channel-monitor:config\":{\"monitor-port\":\"test_monitor_port\",\"name\":\"OCM-1-%d-2\"}}", idx+1),
 		}
@@ -41,18 +41,18 @@ func Test_channel_monitor_config_state_DB_key(t *testing.T) {
 		/* channel monitor State DB test */
 		t.Log("\n\n+++++++++++++ Performing Get on stateDB channel monitor Key ++++++++++++")
 		pre_req_map = map[string]interface{}{
-			"OCM_TABLE": map[string]interface{}{
+			"OTN_OCM_TABLE": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-2", idx+1): map[string]interface{}{
 					"monitor-port": "test_monitor_port",
 				},
 			},
-			"OCM_CHANNEL_TABLE": map[string]interface{}{
+			"OTN_OCM_CHANNEL_TABLE": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-2|25|100", idx+1): map[string]interface{}{
 					"power": "5.0",
 				},
 			},
 		}
-		loadDB(dbName, db.StateDB, pre_req_map)
+		loadMdbDB(dbName, db.StateDB, pre_req_map)
 		expected_get_json = []string{
 			fmt.Sprintf("{\"openconfig-channel-monitor:state\":{\"monitor-port\":\"test_monitor_port\",\"name\":\"OCM-1-%d-2\"}}", idx+1),
 			fmt.Sprintf("{\"openconfig-channel-monitor:state\":{\"lower-frequency\":\"25\",\"power\":\"5\",\"upper-frequency\":\"100\"}}"),
@@ -70,20 +70,20 @@ func Test_channel_monitor_config_state_DB_key(t *testing.T) {
 
 		/* Unload the Data */
 		cleanuptbl = map[string]interface{}{
-			"OCM": map[string]interface{}{
+			"OTN_OCM": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-2", idx+1): "",
 			},
 		}
-		unloadDB(dbName, db.ConfigDB, cleanuptbl)
+		unloadMdbDB(dbName, db.ConfigDB, cleanuptbl)
 		cleanupstatetbl = map[string]interface{}{
-			"OCM_TABLE": map[string]interface{}{
+			"OTN_OCM_TABLE": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-2", idx+1): "",
 			},
-			"OCM_CHANNEL_TABLE": map[string]interface{}{
+			"OTN_OCM_CHANNEL_TABLE": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-2|25|100", idx+1): "",
 			},
 		}
-		unloadDB(dbName, db.StateDB, cleanupstatetbl)
+		unloadMdbDB(dbName, db.StateDB, cleanupstatetbl)
 	}
 }
 
@@ -94,16 +94,16 @@ func Test_set_channel_monitor_config_DB_key_and_field_xfmr(t *testing.T) {
 		url_body_json := "{\"config\": {\"monitor-port\": \"monitor_data\"}}"
 
 		pre_req_map := map[string]interface{}{
-			"OCM": map[string]interface{}{
+			"OTN_OCM": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-2", idx+1): map[string]interface{}{
 					"monitor-port": "test_monitor_port",
 				},
 			},
 		}
 
-		loadDB(dbName, db.ConfigDB, pre_req_map)
+		loadMdbDB(dbName, db.ConfigDB, pre_req_map)
 		expected_map := map[string]interface{}{
-			"OCM": map[string]interface{}{
+			"OTN_OCM": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-2", idx+1): map[string]interface{}{
 					"monitor-port": "monitor_data",
 				},
@@ -117,7 +117,7 @@ func Test_set_channel_monitor_config_DB_key_and_field_xfmr(t *testing.T) {
 		time.Sleep(1 * time.Second)
 
 		//GET Test
-		t.Run("Verify replace on Channel Monitor yang", verifyDbResult(rclient[dbName], fmt.Sprintf("OCM|OCM-1-%d-2", idx+1), expected_map, false))
+		t.Run("Verify replace on Channel Monitor yang", verifyDbResult(rclientNs[dbName], fmt.Sprintf("OTN_OCM|OCM-1-%d-2", idx+1), expected_map, false))
 		time.Sleep(1 * time.Second)
 
 		//Delete Test
@@ -132,7 +132,7 @@ func Test_set_channel_monitor_config_DB_key_and_field_xfmr(t *testing.T) {
 		time.Sleep(1 * time.Second)
 
 		expected_map = map[string]interface{}{
-			"OCM": map[string]interface{}{
+			"OTN_OCM": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-13", idx+1): map[string]interface{}{
 					"monitor-port": "test_port_data",
 				},
@@ -140,7 +140,7 @@ func Test_set_channel_monitor_config_DB_key_and_field_xfmr(t *testing.T) {
 		}
 
 		//Verify After the POST test
-		t.Run("Verify After the POST test on Channel Monitor yang", verifyDbResult(rclient[dbName], fmt.Sprintf("OCM|OCM-1-%d-13", idx+1), expected_map, false))
+		t.Run("Verify After the POST test on Channel Monitor yang", verifyDbResult(rclientNs[dbName], fmt.Sprintf("OTN_OCM|OCM-1-%d-13", idx+1), expected_map, false))
 
 		//Delete After the POST test
 		url = fmt.Sprintf("/openconfig-channel-monitor:channel-monitors/channel-monitor[name=OCM-1-%d-13]/config", idx+1)
@@ -155,7 +155,7 @@ func Test_set_channel_monitor_config_DB_key_and_field_xfmr(t *testing.T) {
 		t.Run("Create test on Channel monitor yang", processSetRequest(url, Bulk_post_payload, "POST", false))
 
 		expected_map = map[string]interface{}{
-			"OCM": map[string]interface{}{
+			"OTN_OCM": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-14", idx+1): map[string]interface{}{
 					"monitor-port": "Port_data_1",
 				},
@@ -164,10 +164,10 @@ func Test_set_channel_monitor_config_DB_key_and_field_xfmr(t *testing.T) {
 
 		time.Sleep(1 * time.Second)
 		//Verify After the Bulk test
-		t.Run("Verify After the Bulk test on Channel Monitor yang", verifyDbResult(rclient[dbName], fmt.Sprintf("OCM|OCM-1-%d-14", idx+1), expected_map, false))
+		t.Run("Verify After the Bulk test on Channel Monitor yang", verifyDbResult(rclientNs[dbName], fmt.Sprintf("OTN_OCM|OCM-1-%d-14", idx+1), expected_map, false))
 
 		expected_map = map[string]interface{}{
-			"OCM": map[string]interface{}{
+			"OTN_OCM": map[string]interface{}{
 				fmt.Sprintf("OCM-1-%d-15", idx+1): map[string]interface{}{
 					"monitor-port": "Port_data_2",
 				},
@@ -176,7 +176,7 @@ func Test_set_channel_monitor_config_DB_key_and_field_xfmr(t *testing.T) {
 
 		time.Sleep(1 * time.Second)
 		//Verify After the POST test
-		t.Run("Verify After the Bulk test on Channel Monitor yang", verifyDbResult(rclient[dbName], fmt.Sprintf("OCM|OCM-1-%d-15", idx+1), expected_map, false))
+		t.Run("Verify After the Bulk test on Channel Monitor yang", verifyDbResult(rclientNs[dbName], fmt.Sprintf("OTN_OCM|OCM-1-%d-15", idx+1), expected_map, false))
 
 		//Delete keys After the Bulk Test
 		url = fmt.Sprintf("/openconfig-channel-monitor:channel-monitors/channel-monitor[name=OCM-1-%d-14]/config", idx+1)

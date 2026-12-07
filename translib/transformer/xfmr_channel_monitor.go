@@ -27,10 +27,6 @@ func init() {
 	XlateFuncBind("YangToDb_ocm_upper_frequency_field_xfmr", YangToDb_ocm_upper_frequency_field_xfmr)
 	XlateFuncBind("DbToYang_ocm_upper_frequency_field_xfmr", DbToYang_ocm_upper_frequency_field_xfmr)
 
-	// Override the existing function with the new implementation
-	// Uncomment the below line to override the existing GetNamespaceFunc
-	// ocm_get_namespace_xfmr = customOcmGetNamespaceFunc
-
 	// OCM table name get-namespace transformers
 	XlateFuncBind("ocm_get_namespace_xfmr", ocm_get_namespace_xfmr)
 
@@ -290,13 +286,4 @@ var ocm_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]Names
 	}
 
 	return result, nil
-}
-
-// Define a new implementation for GetNamespaceFunc aps
-func customOcmGetNamespaceFunc(inParams XfmrParams) ([]NamespacePayload, error) {
-
-	// Your custom implementation here
-	nameSpaceList, err := ocm_get_namespace_xfmr(inParams)
-
-	return nameSpaceList, err
 }

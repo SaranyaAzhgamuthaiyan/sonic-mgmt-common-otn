@@ -23,10 +23,6 @@ func init() {
 	XlateFuncBind("YangToDb_aps_name_field_xfmr", YangToDb_aps_name_field_xfmr)
 	XlateFuncBind("DbToYang_aps_name_field_xfmr", DbToYang_aps_name_field_xfmr)
 
-	// Override the existing function with the new implementation
-	// Uncomment the below line to override the existing GetNamespaceFunc
-	// aps_name_get_namespace_xfmr = customApsGetNamespaceFunc
-
 	/* Get Namespace transformer for APS table*/
 	XlateFuncBind("aps_name_get_namespace_xfmr", aps_name_get_namespace_xfmr)
 
@@ -351,15 +347,6 @@ func apsNameKeyDbToYang(inParams XfmrParams) (map[string]interface{}, error) {
 	log.V(3).Info("apsNameKeyDbToYang :  rmap", rmap)
 
 	return rmap, nil
-}
-
-// Define a new implementation for GetNamespaceFunc
-func customApsGetNamespaceFunc(inParams XfmrParams) ([]NamespacePayload, error) {
-
-	// Your custom implementation here
-	nameSpaceList, err := aps_name_get_namespace_xfmr(inParams)
-
-	return nameSpaceList, err
 }
 
 var aps_name_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]NamespacePayload, error) {

@@ -19,11 +19,11 @@ module sonic-wavelength-router {
   }
 
   container sonic-wavelength-router {
-    container MEDIA_CHANNEL {
+    container OTN_WSS {
       sonic-ext:db-name "CONFIG_DB";
       description
         "Enclosing container for media channel list";
-      list MEDIA_CHANNEL_LIST {
+      list OTN_WSS_LIST {
         key "index";
         leaf lower-frequency {
           type uint64;
@@ -124,11 +124,11 @@ module sonic-wavelength-router {
         }
       }
     }
-    container MEDIA_CHANNEL_DISTRIBUTION {
+    container OTN_WSS_POWER_SPECTRUM {
       description
         "Enclosing container for the list of values describing
          the target spectrum powers";
-      list MEDIA_CHANNEL_DISTRIBUTION_LIST {
+      list OTN_WSS_POWER_SPECTRUM_LIST {
         key "index lower-frequency upper-frequency";
         leaf index {
           type uint32;
