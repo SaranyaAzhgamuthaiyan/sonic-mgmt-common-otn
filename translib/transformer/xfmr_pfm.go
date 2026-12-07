@@ -76,17 +76,93 @@ var DbToYang_component_field_xfmr FieldXfmrDbtoYang = func(inParams XfmrParams) 
 	return rmap, nil
 }
 
+// pfmChildTableFromUri returns TRANSCEIVER when the URI is at or below the
+// transceiver container, else "".
+func pfmChildTableFromUri(uri string) string {
+	xpath, _, err := XfmrRemoveXPATHPredicates(uri)
+	if err != nil {
+		xpath = uri
+	}
+	for _, seg := range strings.Split(xpath, "/") {
+		if idx := strings.Index(seg, ":"); idx >= 0 {
+			seg = seg[idx+1:]
+		}
+		switch seg {
+		case "transceiver":
+			return TRANSCEIVER_TBL
+		}
+	}
+	return ""
+}
+
+// pfmChildDeleteTarget returns the child table of a DELETE URI and whether it
+// removes the whole child (container or its config) rather than a deeper node.
+func pfmChildDeleteTarget(uri string) (string, bool) {
+	xpath, _, err := XfmrRemoveXPATHPredicates(uri)
+	if err != nil {
+		xpath = uri
+	}
+	segs := strings.Split(strings.Trim(xpath, "/"), "/")
+	for i, seg := range segs {
+		if idx := strings.Index(seg, ":"); idx >= 0 {
+			seg = seg[idx+1:]
+		}
+		var tbl string
+		switch seg {
+		case "transceiver":
+			tbl = TRANSCEIVER_TBL
+		default:
+			continue
+		}
+		rest := segs[i+1:]
+		whole := len(rest) == 0 || (len(rest) == 1 && rest[0] == "config")
+		return tbl, whole
+	}
+	return "", false
+}
+
+// pfmDropPendingDelete removes tbl/key from the DELETE map queued by a PUT, so
+// the existing row is kept.
+func pfmDropPendingDelete(inParams XfmrParams, tbl string, key string) {
+	if delMap := inParams.subOpDataMap[DELETE]; delMap != nil {
+		delete((*delMap)[inParams.curDb][tbl], key)
+	}
+}
+
+// pfmOtherChildRowExists reports whether key has a row in a child table other than skipTbl.
+func pfmOtherChildRowExists(d *db.DB, skipTbl string, key string) bool {
+	if d == nil {
+		return false
+	}
+	for _, tbl := range []string{TRANSCEIVER_TBL} {
+		if tbl == skipTbl {
+			continue
+		}
+		e, err := d.GetEntry(&db.TableSpec{Name: tbl}, db.Key{Comp: []string{key}})
+		if err == nil && e.IsPopulated() {
+			return true
+		}
+	}
+	return false
+}
+
 var pfm_table_xfmr TableXfmrFunc = func(inParams XfmrParams) ([]string, error) {
 	var tblList []string
 	pathInfo := NewPathInfo(inParams.uri)
 	name := pathInfo.Var("name")
 
-	log.Infof("Pfm_table_xfmr inParams.d:%v ", inParams.d)
+	log.Infof("Pfm_table_xfmr inParams.d:%v uri:%v", inParams.d, inParams.uri)
 
 	// Determine the suffix based on DBNo
 	suffix := ""
-	if inParams.d.Opts.DBNo == db.StateDB {
+	if inParams.d != nil && inParams.d.Opts.DBNo == db.StateDB {
 		suffix = "_TABLE"
+	}
+
+	if childTbl := pfmChildTableFromUri(inParams.uri); childTbl != "" {
+		tblList = append(tblList, childTbl+suffix)
+		log.Info("Pfm_table_xfmr child tblList= ", tblList)
+		return tblList, nil
 	}
 
 	// Base entries for the case when name is empty
@@ -177,6 +253,24 @@ var DbToYang_pfm_transceiver_key_xfmr KeyXfmrDbToYang = func(inParams XfmrParams
 	return rmap, nil
 }
 
+// isPfmComponentInstanceDelete reports DELETE on a single list entry
+// /openconfig-platform:components/component[name=...] with no child subtree.
+func isPfmComponentInstanceDelete(requestUri string) bool {
+	const marker = "/component[name="
+	idx := strings.Index(requestUri, marker)
+	if idx < 0 {
+		return false
+	}
+	rest := requestUri[idx+len(marker):]
+	closeIdx := strings.Index(rest, "]")
+	if closeIdx < 0 {
+		return false
+	}
+	suffix := strings.TrimSpace(rest[closeIdx+1:])
+	suffix = strings.TrimSuffix(suffix, "/")
+	return suffix == ""
+}
+
 var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 
 	if inParams.dbDataMap == nil || *inParams.dbDataMap == nil {
@@ -191,8 +285,8 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 
 	log.Infof("pfm_post_xfmr: Entering Request URI path = %v", inParams.requestUri)
 
-	// ---------- CREATE ----------
-	if inParams.oper == CREATE {
+	// ---------- CREATE / UPDATE / REPLACE ----------
+	if inParams.oper == CREATE || inParams.oper == UPDATE || inParams.oper == REPLACE {
 		if strings.Contains(inParams.requestUri, "components") {
 			for _, table := range []string{TRANSCEIVER_TBL} {
 				if retDbDataMap[table] == nil || len(retDbDataMap[table]) == 0 {
@@ -213,6 +307,7 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 						existing, err := inParams.d.GetEntry(&db.TableSpec{Name: OC_COMPONENT_TBL}, db.Key{Comp: []string{keyName}})
 						if err == nil && existing.IsPopulated() {
 							log.Infof("pfm_post_xfmr: Skipping OC_COMPONENT add for existing key %v", keyName)
+							pfmDropPendingDelete(inParams, OC_COMPONENT_TBL, keyName)
 							continue
 						}
 					}
@@ -228,13 +323,22 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 		pathInfo := NewPathInfo(inParams.requestUri)
 		keyName := pathInfo.Var("name")
 
-		// Determine table based on URI (similar to original logic)
+		// Determine table from URI path segments (not component name prefixes like TRANSCEIVER-*).
 		var tableTsName string
+		childTbl, childWholeRow := pfmChildDeleteTarget(inParams.requestUri)
 		switch {
-		case strings.Contains(inParams.requestUri, "TRANSCEIVER") && strings.Contains(inParams.requestUri, "transceiver"):
-			tableTsName = OC_COMPONENT_TBL
-		case strings.Contains(inParams.requestUri, "TRANSCEIVER") && !strings.Contains(inParams.requestUri, "transceiver"):
+		case childTbl != "":
+			tableTsName = childTbl
+		case strings.Contains(inParams.requestUri, "TRANSCEIVER") &&
+			!strings.Contains(inParams.requestUri, "transceiver") &&
+			!isPfmComponentInstanceDelete(inParams.requestUri):
 			tableTsName = TRANSCEIVER_TBL
+		}
+
+		if childTbl != "" && !childWholeRow {
+			log.Infof("pfm_post_xfmr: field-level delete below %v, leaving rows as translated", childTbl)
+			log.Infof("pfm_post_xfmr: Updated dbDataMap: %+v", retDbDataMap)
+			return nil
 		}
 
 		if tableTsName != "" {
@@ -245,31 +349,49 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 			if keyName != "" {
 				log.Infof("pfm_post_xfmr: Marking key %v in %v for deletion", keyName, tableTsName)
 				retDbDataMap[tableTsName][keyName] = db.Value{} // marks deletion
+
+				if childTbl != "" && !pfmOtherChildRowExists(inParams.d, childTbl, keyName) {
+					log.Infof("pfm_post_xfmr: No other child rows for %v, deleting it from OC_COMPONENT", keyName)
+					if retDbDataMap[OC_COMPONENT_TBL] == nil {
+						retDbDataMap[OC_COMPONENT_TBL] = make(map[string]db.Value)
+					}
+					retDbDataMap[OC_COMPONENT_TBL][keyName] = db.Value{}
+				}
 			} else {
 				log.Infof("pfm_post_xfmr: Clearing all entries in table %v", tableTsName)
 				retDbDataMap[tableTsName] = make(map[string]db.Value) // clears table
 			}
 		}
-		//DELETE ALL CASE
+		// DELETE ALL CASE
 		if tableTsName == "" && keyName == "" {
 			log.Infof("pfm_post_xfmr: DELETE ALL detected, wiping OC_COMPONENT and TRANSCEIVER tables")
 			retDbDataMap[OC_COMPONENT_TBL] = make(map[string]db.Value)
 			retDbDataMap[TRANSCEIVER_TBL] = make(map[string]db.Value)
+		}
+		// Main delete xlate may enumerate all OC_COMPONENT keys; keep only this component.
+		if keyName != "" && isPfmComponentInstanceDelete(inParams.requestUri) {
+			log.Infof("pfm_post_xfmr: Restrict OC_COMPONENT delete to key %v", keyName)
+			retDbDataMap[OC_COMPONENT_TBL] = map[string]db.Value{keyName: db.Value{}}
+
+			if inParams.d != nil {
+				for _, childTbl := range []string{TRANSCEIVER_TBL} {
+					existing, err := inParams.d.GetEntry(&db.TableSpec{Name: childTbl}, db.Key{Comp: []string{keyName}})
+					if err == nil && existing.IsPopulated() {
+						log.Infof("pfm_post_xfmr: Also deleting key %v from %v", keyName, childTbl)
+						retDbDataMap[childTbl] = map[string]db.Value{keyName: db.Value{}}
+					}
+				}
+			}
 		}
 	}
 	log.Infof("pfm_post_xfmr: Updated dbDataMap: %+v", retDbDataMap)
 	return nil
 }
 
-// pfm_get_namespace_xfmr returns the namespace(s) that serve a request on the
-// components container. A request for a single component is routed to the
-// namespace of that component; a request carrying several components is split
-// per namespace; anything else is sent to all namespaces ("*").
 var pfm_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]NamespacePayload, error) {
 
 	log.Infof("pfm_get_namespace_xfmr: inParams:%v ", inParams)
 
-	// Request addressed to one component (key present in the URI).
 	pathInfo := NewPathInfo(inParams.uri)
 	key := pathInfo.Var("name")
 	if key != "" && key != "*" {
@@ -300,7 +422,6 @@ var pfm_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]Names
 		return []NamespacePayload{{Namespace: dbName, Payloads: payloads, Key: key}}, nil
 	}
 
-	// Request carrying several components: split them per namespace.
 	type payloadWithKey struct {
 		payload map[string]interface{}
 		key     string

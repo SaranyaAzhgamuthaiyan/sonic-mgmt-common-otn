@@ -970,12 +970,3 @@ var oc_sys_get_namespace_xfmr GetNamespaceFunc = func(inParams XfmrParams) ([]Na
 	}, nil
 
 }
-
-// Define a new implementation for GetNamespaceFunc
-func customSysGetNamespaceFunc(inParams XfmrParams) ([]NamespacePayload, error) {
-
-	// Your custom implementation here
-	nameSpaceList, err := oc_sys_get_namespace_xfmr(inParams)
-
-	return nameSpaceList, err
-}
