@@ -5,9 +5,11 @@ package transformer_test
 
 import (
 	"fmt"
-	"github.com/Azure/sonic-mgmt-common/translib/db"
 	"testing"
 	"time"
+
+	"github.com/Azure/sonic-mgmt-common/translib/db"
+	"github.com/Azure/sonic-mgmt-common/translib/transformer"
 )
 
 /* TRANSCEIVER config, state DB fields and values */
@@ -409,4 +411,236 @@ func Test_transceiver_allow_write_multiple_namespace(t *testing.T) {
 	t.Run("Test allow writing multiple namespace for transceiver", processSetRequest(url, url_body_json, "POST", false, nil))
 
 	t.Log("\n\n+++++++++++++ Done Performing transceiver write for multiple namespace ++++++++++++")
+}
+
+func pfmReplaceFixture(res map[string]map[string]db.Value) (transformer.XfmrParams, transformer.RedisDbMap) {
+	del := transformer.RedisDbMap{
+		db.ConfigDB: {
+			"OC_COMPONENT": {
+				"TRANSCEIVER-1-1-C2": {},
+				"OCH-1-1-L1":         {},
+			},
+		},
+	}
+	sub := map[transformer.Operation]*transformer.RedisDbMap{
+		transformer.DELETE: &del,
+	}
+	return transformer.PfmTestParams(transformer.REPLACE, "", res, sub), del
+}
+
+func assertComponentPlaceholder(t *testing.T, res map[string]map[string]db.Value, key string) {
+	t.Helper()
+	row, ok := res["OC_COMPONENT"][key]
+	if !ok || row.Field["NULL"] != "NULL" || len(row.Field) != 1 {
+		t.Fatalf("OC_COMPONENT|%s = %#v", key, row.Field)
+	}
+}
+
+func Test_pfm_sync_child_component_repeated_replace(t *testing.T) {
+	res := map[string]map[string]db.Value{
+		"TRANSCEIVER": {
+			"TRANSCEIVER-1-1-C2":      {Field: map[string]string{"enabled": "true"}},
+			"TRANSCEIVER-1-1-C2|CH-1": {Field: map[string]string{"tx-laser": "true"}},
+		},
+		"OCH": {
+			"OCH-1-1-L1": {Field: map[string]string{"frequency": "193100000"}},
+		},
+	}
+	inParams, pendingDB := pfmReplaceFixture(res)
+
+	transformer.PfmSyncChildComponent(inParams, res)
+	transformer.PfmSyncChildComponent(inParams, res)
+
+	assertComponentPlaceholder(t, res, "TRANSCEIVER-1-1-C2")
+	assertComponentPlaceholder(t, res, "OCH-1-1-L1")
+	if _, ok := res["OC_COMPONENT"]["TRANSCEIVER-1-1-C2|CH-1"]; ok {
+		t.Fatal("channel key became an OC_COMPONENT row")
+	}
+	if _, ok := pendingDB[db.ConfigDB]["OC_COMPONENT"]; ok {
+		t.Fatalf("empty OC_COMPONENT delete remained: %#v", pendingDB[db.ConfigDB]["OC_COMPONENT"])
+	}
+}
+
+func Test_pfm_sync_keeps_script_written_component(t *testing.T) {
+	// The payload updates TRANSCEIVER. Replace-delete has queued a whole-key
+	// delete of the script-written OC_COMPONENT row and nothing else.
+	res := map[string]map[string]db.Value{
+		"TRANSCEIVER": {
+			"TRANSCEIVER-1-1-C2": {Field: map[string]string{"enabled": "false"}},
+		},
+	}
+	del := transformer.RedisDbMap{
+		db.ConfigDB: {
+			"OC_COMPONENT": {
+				"TRANSCEIVER-1-1-C2": {},
+			},
+		},
+	}
+	inParams := transformer.PfmTestParams(transformer.REPLACE, "/openconfig-platform:components/component[name=TRANSCEIVER-1-1-C2]/openconfig-platform-transceiver:transceiver/config", res, map[transformer.Operation]*transformer.RedisDbMap{
+		transformer.DELETE: &del,
+	})
+	transformer.PfmSyncChildComponent(inParams, res)
+	assertComponentPlaceholder(t, res, "TRANSCEIVER-1-1-C2")
+	if _, ok := del[db.ConfigDB]["OC_COMPONENT"]; ok {
+		t.Fatalf("OC_COMPONENT delete remained: %#v", del[db.ConfigDB]["OC_COMPONENT"])
+	}
+
+	// A translated hash that repeats the list key must keep the row and drop "name".
+	named := map[string]map[string]db.Value{
+		"OCH": {
+			"OCH-1-1-L1": {Field: map[string]string{"frequency": "193100000"}},
+		},
+		"OC_COMPONENT": {
+			"OCH-1-1-L1": {Field: map[string]string{"name": "OCH-1-1-L1", "frequency": "193100000"}},
+		},
+	}
+	transformer.PfmSyncChildComponent(transformer.PfmTestParams(transformer.UPDATE, "", named, nil), named)
+	row := named["OC_COMPONENT"]["OCH-1-1-L1"]
+	if row.Field["name"] != "" || row.Field["frequency"] != "193100000" {
+		t.Fatalf("UPDATE OC_COMPONENT = %#v", row.Field)
+	}
+}
+
+func Test_pfm_sync_replace_keeps_existing_component(t *testing.T) {
+	orig := transformer.PfmComponentRowExists
+	transformer.PfmComponentRowExists = func(d *db.DB, name string) bool {
+		return name == "TRANSCEIVER-1-1-C2" || name == "OCH-1-1-L1"
+	}
+	t.Cleanup(func() { transformer.PfmComponentRowExists = orig })
+
+	res := map[string]map[string]db.Value{
+		"TRANSCEIVER": {
+			"TRANSCEIVER-1-1-C2": {Field: map[string]string{"enabled": "false"}},
+		},
+		"OCH": {
+			"OCH-1-1-L1": {Field: map[string]string{"frequency": "193100000"}},
+		},
+		"OC_COMPONENT": {
+			"TRANSCEIVER-1-1-C2": {Field: map[string]string{"name": "TRANSCEIVER-1-1-C2"}},
+			"OCH-1-1-L1":         {Field: map[string]string{"name": "OCH-1-1-L1"}},
+			"FAN-1":              {Field: map[string]string{"NULL": "NULL"}},
+		},
+	}
+	del := transformer.RedisDbMap{
+		db.ConfigDB: {
+			"OC_COMPONENT": {
+				"TRANSCEIVER-1-1-C2": {},
+				"OCH-1-1-L1":         {},
+			},
+		},
+	}
+	inParams := transformer.PfmTestParams(transformer.REPLACE, "/openconfig-platform:components/component[name=TRANSCEIVER-1-1-C2]/openconfig-platform-transceiver:transceiver", res, map[transformer.Operation]*transformer.RedisDbMap{
+		transformer.DELETE: &del,
+	})
+	transformer.PfmSyncChildComponent(inParams, res)
+	if _, ok := res["OC_COMPONENT"]["TRANSCEIVER-1-1-C2"]; ok {
+		t.Fatal("existing transceiver component stayed in the REPLACE payload")
+	}
+	if _, ok := res["OC_COMPONENT"]["OCH-1-1-L1"]; ok {
+		t.Fatal("existing optical-channel component stayed in the REPLACE payload")
+	}
+	if res["OC_COMPONENT"]["FAN-1"].Field["NULL"] != "NULL" {
+		t.Fatalf("unrelated component changed: %#v", res["OC_COMPONENT"])
+	}
+	if _, ok := del[db.ConfigDB]["OC_COMPONENT"]; ok {
+		t.Fatalf("OC_COMPONENT delete remained: %#v", del[db.ConfigDB]["OC_COMPONENT"])
+	}
+}
+
+func Test_pfm_sync_child_component_create_and_update(t *testing.T) {
+	for _, oper := range []transformer.Operation{transformer.CREATE, transformer.UPDATE, transformer.REPLACE} {
+		res := map[string]map[string]db.Value{
+			"TRANSCEIVER": {
+				"TRANSCEIVER-1-1-C2": {Field: map[string]string{"enabled": "true"}},
+			},
+			"OCH": {
+				"OCH-1-1-L1": {Field: map[string]string{"frequency": "193100000"}},
+			},
+		}
+		transformer.PfmSyncChildComponent(transformer.PfmTestParams(oper, "", res, nil), res)
+		assertComponentPlaceholder(t, res, "TRANSCEIVER-1-1-C2")
+		assertComponentPlaceholder(t, res, "OCH-1-1-L1")
+	}
+}
+
+func Test_pfm_sync_child_component_update_subop(t *testing.T) {
+	res := map[string]map[string]db.Value{}
+	up := transformer.RedisDbMap{
+		db.ConfigDB: {
+			"TRANSCEIVER": {
+				"TRANSCEIVER-1-1-C2": {Field: map[string]string{"fec-mode": "FEC_AUTO"}},
+			},
+		},
+	}
+	inParams := transformer.PfmTestParams(transformer.REPLACE, "", res, map[transformer.Operation]*transformer.RedisDbMap{
+		transformer.UPDATE: &up,
+	})
+	transformer.PfmSyncChildComponent(inParams, res)
+	assertComponentPlaceholder(t, up[db.ConfigDB], "TRANSCEIVER-1-1-C2")
+	if _, ok := res["OC_COMPONENT"]; ok {
+		t.Fatal("UPDATE of TRANSCEIVER wrote OC_COMPONENT into the REPLACE map")
+	}
+}
+
+func Test_pfm_sync_child_component_delete(t *testing.T) {
+	ochURI := "/openconfig-platform:components/component[name=OCH-1-1-L1]/openconfig-terminal-device:optical-channel/config"
+	res := map[string]map[string]db.Value{}
+	inParams := transformer.PfmTestParams(transformer.DELETE, ochURI, res, nil)
+	transformer.PfmSyncChildComponent(inParams, res)
+	ochRow, ochOK := res["OCH"]["OCH-1-1-L1"]
+	if !ochOK || ochRow.IsPopulated() {
+		t.Fatalf("OCH delete marker = %#v", ochRow)
+	}
+	compRow, compOK := res["OC_COMPONENT"]["OCH-1-1-L1"]
+	if !compOK || compRow.IsPopulated() {
+		t.Fatalf("OC_COMPONENT delete marker = %#v", compRow)
+	}
+
+	fieldURI := "/openconfig-platform:components/component[name=TRANSCEIVER-1-1-C2]/openconfig-platform-transceiver:transceiver/config/enabled"
+	fieldRes := map[string]map[string]db.Value{
+		"TRANSCEIVER": {
+			"TRANSCEIVER-1-1-C2": {Field: map[string]string{"enabled": ""}},
+		},
+	}
+	transformer.PfmSyncChildComponent(transformer.PfmTestParams(transformer.DELETE, fieldURI, fieldRes, nil), fieldRes)
+	if _, ok := fieldRes["OC_COMPONENT"]; ok {
+		t.Fatal("field delete removed OC_COMPONENT")
+	}
+	fieldRow := fieldRes["TRANSCEIVER"]["TRANSCEIVER-1-1-C2"]
+	if !fieldRow.IsPopulated() {
+		t.Fatal("field delete replaced the transceiver row with a key delete")
+	}
+}
+
+func Test_pfm_post_xfmr_delete_all(t *testing.T) {
+	res := map[string]map[string]db.Value{
+		"OC_COMPONENT": {"FAN-1": {Field: map[string]string{"NULL": "NULL"}}},
+		"OCH":          {"OCH-1-1-L1": {Field: map[string]string{"frequency": "1"}}},
+		"TRANSCEIVER":  {"TRANSCEIVER-1-1-C2": {Field: map[string]string{"enabled": "true"}}},
+	}
+	err := transformer.PfmPostXfmr(transformer.PfmTestParams(transformer.DELETE, "/openconfig-platform:components", res, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tbl := range []string{"OC_COMPONENT", "OCH", "TRANSCEIVER"} {
+		if len(res[tbl]) != 0 {
+			t.Fatalf("%s still has keys after delete-all: %#v", tbl, res[tbl])
+		}
+	}
+}
+
+func Test_pfm_child_table_from_uri(t *testing.T) {
+	cases := []struct {
+		uri string
+		tbl string
+	}{
+		{"/openconfig-platform:components/component[name=OCH-1-1-L1]/openconfig-terminal-device:optical-channel/config", "OCH"},
+		{"/openconfig-platform:components/component[name=TRANSCEIVER-1-1-C2]/openconfig-platform-transceiver:transceiver/config", "TRANSCEIVER"},
+		{"/openconfig-platform:components/component[name=FAN-1]", ""},
+	}
+	for _, tc := range cases {
+		if got := transformer.PfmChildTableFromUri(tc.uri); got != tc.tbl {
+			t.Fatalf("%s: got %q want %q", tc.uri, got, tc.tbl)
+		}
+	}
 }

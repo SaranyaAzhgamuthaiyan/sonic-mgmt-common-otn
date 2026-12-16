@@ -57,7 +57,6 @@ module openconfig-system-annot {
         sonic-ext:subtree-transformer "console_counters_xfmr";
       }
     }
-
     deviation /oc-sys:system/oc-sys:aaa/oc-sys:authorization/oc-sys:state {
       deviate add {
         sonic-ext:db-name "STATE_DB";

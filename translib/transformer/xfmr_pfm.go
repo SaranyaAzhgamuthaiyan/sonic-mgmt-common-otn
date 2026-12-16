@@ -14,6 +14,7 @@ import (
 
 const (
 	OC_COMPONENT_TBL = "OC_COMPONENT"
+	OCH_TBL          = "OCH"
 	TRANSCEIVER_TBL  = "TRANSCEIVER"
 )
 
@@ -90,6 +91,8 @@ func pfmChildTableFromUri(uri string) string {
 		switch seg {
 		case "transceiver":
 			return TRANSCEIVER_TBL
+		case "optical-channel":
+			return OCH_TBL
 		}
 	}
 	return ""
@@ -111,6 +114,8 @@ func pfmChildDeleteTarget(uri string) (string, bool) {
 		switch seg {
 		case "transceiver":
 			tbl = TRANSCEIVER_TBL
+		case "optical-channel":
+			tbl = OCH_TBL
 		default:
 			continue
 		}
@@ -124,18 +129,181 @@ func pfmChildDeleteTarget(uri string) (string, bool) {
 // pfmDropPendingDelete removes tbl/key from the DELETE map queued by a PUT, so
 // the existing row is kept.
 func pfmDropPendingDelete(inParams XfmrParams, tbl string, key string) {
-	if delMap := inParams.subOpDataMap[DELETE]; delMap != nil {
-		delete((*delMap)[inParams.curDb][tbl], key)
+	delMap := inParams.subOpDataMap[DELETE]
+	if delMap == nil || *delMap == nil {
+		return
+	}
+	dbMap := (*delMap)[inParams.curDb]
+	if dbMap == nil || dbMap[tbl] == nil {
+		return
+	}
+	delete(dbMap[tbl], key)
+	// An empty instance map means delete the whole table. Remove it so a
+	// PUT of one component does not wipe every OC_COMPONENT row.
+	if len(dbMap[tbl]) == 0 {
+		delete(dbMap, tbl)
 	}
 }
 
-// pfmOtherChildRowExists reports whether key has a row in a child table other than skipTbl.
-func pfmOtherChildRowExists(d *db.DB, skipTbl string, key string) bool {
-	if d == nil {
+// pfmIsChildInstanceKey reports a component-row key. Channel keys look like
+// "name|CH-1" and are not OC_COMPONENT keys.
+func pfmIsChildInstanceKey(key string) bool {
+	return key != "" && !strings.Contains(key, "|")
+}
+
+// PfmComponentRowExists reports whether OC_COMPONENT|name is already stored.
+// Tests replace it. The default reads Config DB through the request handle.
+var PfmComponentRowExists = func(d *db.DB, name string) bool {
+	if d == nil || name == "" {
 		return false
 	}
-	for _, tbl := range []string{TRANSCEIVER_TBL} {
+	existing, err := d.GetEntry(&db.TableSpec{Name: OC_COMPONENT_TBL}, db.Key{Comp: []string{name}})
+	return err == nil && existing.IsPopulated()
+}
+
+func pfmDropComponentWrite(rows map[string]map[string]db.Value, name string) {
+	if rows == nil || rows[OC_COMPONENT_TBL] == nil {
+		return
+	}
+	delete(rows[OC_COMPONENT_TBL], name)
+	if len(rows[OC_COMPONENT_TBL]) == 0 {
+		delete(rows, OC_COMPONENT_TBL)
+	}
+}
+
+// pfmEnsureComponentRow keeps OC_COMPONENT|name in the same request as the
+// child row. A new row is written with the child operation. An existing row
+// is not replaced: REPLACE SetEntry would delete the stored list-key field
+// "name", and CVL rejects that. The queued delete of that key is cancelled
+// either way, including an empty table entry that would delete every component.
+func pfmEnsureComponentRow(inParams XfmrParams, res map[string]map[string]db.Value, name string) {
+	if res == nil {
+		return
+	}
+	pfmDropPendingDelete(inParams, OC_COMPONENT_TBL, name)
+	if PfmComponentRowExists(inParams.d, name) && inParams.oper == REPLACE {
+		log.Infof("pfmEnsureComponentRow: keeping existing OC_COMPONENT|%v", name)
+		pfmDropComponentWrite(res, name)
+		if inParams.dbDataMap != nil && *inParams.dbDataMap != nil {
+			pfmDropComponentWrite((*inParams.dbDataMap)[inParams.curDb], name)
+		}
+		return
+	}
+	if res[OC_COMPONENT_TBL] == nil {
+		res[OC_COMPONENT_TBL] = make(map[string]db.Value)
+	}
+	fields := map[string]string{}
+	if cur, ok := res[OC_COMPONENT_TBL][name]; ok {
+		for k, v := range cur.Field {
+			if k == "name" || k == "NULL" {
+				continue
+			}
+			fields[k] = v
+		}
+	}
+	if len(fields) == 0 {
+		fields["NULL"] = "NULL"
+	}
+	log.Infof("pfmEnsureComponentRow: OC_COMPONENT|%v fields %v", name, fields)
+	res[OC_COMPONENT_TBL][name] = db.Value{Field: fields}
+}
+
+// pfmMirrorChildWrites copies each populated OCH and TRANSCEIVER instance
+// from src into OC_COMPONENT in dest. A key handled by an earlier map is skipped.
+func pfmMirrorChildWrites(inParams XfmrParams, src, dest map[string]map[string]db.Value, done map[string]struct{}) {
+	if src == nil || dest == nil {
+		return
+	}
+	for _, tbl := range []string{OCH_TBL, TRANSCEIVER_TBL} {
+		for key, val := range src[tbl] {
+			if !pfmIsChildInstanceKey(key) || !val.IsPopulated() {
+				continue
+			}
+			if _, ok := done[key]; ok {
+				continue
+			}
+			done[key] = struct{}{}
+			log.Infof("pfmSyncChildComponent: pairing OC_COMPONENT with %v|%v", tbl, key)
+			pfmEnsureComponentRow(inParams, dest, key)
+		}
+	}
+}
+
+// pfmSyncChildComponent keeps OC_COMPONENT aligned with each OCH and
+// TRANSCEIVER instance. CREATE, UPDATE, and REPLACE of a missing component
+// write that row in the same operation. REPLACE of a row that is already
+// stored cancels the queued delete and leaves the hash in place. DELETE
+// removes the component unless the other child table still has the key.
+func pfmSyncChildComponent(inParams XfmrParams, res map[string]map[string]db.Value) {
+	if res == nil {
+		return
+	}
+	switch inParams.oper {
+	case CREATE, UPDATE, REPLACE:
+		done := map[string]struct{}{}
+		pfmMirrorChildWrites(inParams, res, res, done)
+		for _, op := range []Operation{CREATE, UPDATE, REPLACE} {
+			opMap := inParams.subOpDataMap[op]
+			if opMap == nil || *opMap == nil {
+				continue
+			}
+			dbMap := (*opMap)[inParams.curDb]
+			pfmMirrorChildWrites(inParams, dbMap, dbMap, done)
+		}
+	case DELETE:
+		tbl, whole := pfmChildDeleteTarget(inParams.requestUri)
+		if tbl != "" && whole {
+			name := NewPathInfo(inParams.requestUri).Var("name")
+			if pfmIsChildInstanceKey(name) {
+				if res[tbl] == nil {
+					res[tbl] = make(map[string]db.Value)
+				}
+				log.Infof("pfmSyncChildComponent: deleting %v|%v", tbl, name)
+				res[tbl][name] = db.Value{}
+			}
+		}
+		for _, child := range []string{OCH_TBL, TRANSCEIVER_TBL} {
+			for key, val := range res[child] {
+				if !pfmIsChildInstanceKey(key) || val.IsPopulated() {
+					continue
+				}
+				pfmDeleteComponentWithChild(inParams, res, child, key)
+			}
+		}
+	}
+}
+
+func pfmDeleteComponentWithChild(inParams XfmrParams, res map[string]map[string]db.Value, childTbl, key string) {
+	if pfmOtherChildKept(inParams.d, res, childTbl, key) {
+		log.Infof("pfmSyncChildComponent: keeping OC_COMPONENT|%v, sibling of %v still exists", key, childTbl)
+		pfmDropPendingDelete(inParams, OC_COMPONENT_TBL, key)
+		if row, ok := res[OC_COMPONENT_TBL][key]; ok && !row.IsPopulated() {
+			delete(res[OC_COMPONENT_TBL], key)
+			if len(res[OC_COMPONENT_TBL]) == 0 {
+				delete(res, OC_COMPONENT_TBL)
+			}
+		}
+		return
+	}
+	if res[OC_COMPONENT_TBL] == nil {
+		res[OC_COMPONENT_TBL] = make(map[string]db.Value)
+	}
+	log.Infof("pfmSyncChildComponent: deleting OC_COMPONENT|%v with %v", key, childTbl)
+	res[OC_COMPONENT_TBL][key] = db.Value{}
+}
+
+func pfmOtherChildKept(d *db.DB, res map[string]map[string]db.Value, skipTbl, key string) bool {
+	for _, tbl := range []string{OCH_TBL, TRANSCEIVER_TBL} {
 		if tbl == skipTbl {
+			continue
+		}
+		if row, ok := res[tbl][key]; ok {
+			if row.IsPopulated() {
+				return true
+			}
+			continue
+		}
+		if d == nil {
 			continue
 		}
 		e, err := d.GetEntry(&db.TableSpec{Name: tbl}, db.Key{Comp: []string{key}})
@@ -144,6 +312,32 @@ func pfmOtherChildRowExists(d *db.DB, skipTbl string, key string) bool {
 		}
 	}
 	return false
+}
+
+// PfmTestParams builds the request passed to the hooks below.
+// xfmr_pfm_test.go is an external test package, so it cannot set XfmrParams fields.
+func PfmTestParams(oper Operation, requestURI string, res map[string]map[string]db.Value, sub map[Operation]*RedisDbMap) XfmrParams {
+	dbMap := map[db.DBNum]map[string]map[string]db.Value{db.ConfigDB: res}
+	return XfmrParams{
+		curDb:        db.ConfigDB,
+		oper:         oper,
+		uri:          requestURI,
+		requestUri:   requestURI,
+		subOpDataMap: sub,
+		dbDataMap:    &dbMap,
+	}
+}
+
+func PfmSyncChildComponent(inParams XfmrParams, res map[string]map[string]db.Value) {
+	pfmSyncChildComponent(inParams, res)
+}
+
+func PfmPostXfmr(inParams XfmrParams) error {
+	return pfm_post_xfmr(inParams)
+}
+
+func PfmChildTableFromUri(uri string) string {
+	return pfmChildTableFromUri(uri)
 }
 
 var pfm_table_xfmr TableXfmrFunc = func(inParams XfmrParams) ([]string, error) {
@@ -285,87 +479,18 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 
 	log.Infof("pfm_post_xfmr: Entering Request URI path = %v", inParams.requestUri)
 
-	// ---------- CREATE / UPDATE / REPLACE ----------
-	if inParams.oper == CREATE || inParams.oper == UPDATE || inParams.oper == REPLACE {
-		if strings.Contains(inParams.requestUri, "components") {
-			for _, table := range []string{TRANSCEIVER_TBL} {
-				if retDbDataMap[table] == nil || len(retDbDataMap[table]) == 0 {
-					continue
-				}
+	// OCH and TRANSCEIVER each keep a matching OC_COMPONENT row.
+	pfmSyncChildComponent(inParams, retDbDataMap)
 
-				if retDbDataMap[OC_COMPONENT_TBL] == nil {
-					retDbDataMap[OC_COMPONENT_TBL] = make(map[string]db.Value)
-				}
-
-				for keyName := range retDbDataMap[table] {
-					// Only add if not already present in dbDataMap
-					if _, exists := retDbDataMap[OC_COMPONENT_TBL][keyName]; exists {
-						continue
-					}
-					// Skip empty OC_COMPONENT if the key already exists in Redis.
-					if inParams.d != nil {
-						existing, err := inParams.d.GetEntry(&db.TableSpec{Name: OC_COMPONENT_TBL}, db.Key{Comp: []string{keyName}})
-						if err == nil && existing.IsPopulated() {
-							log.Infof("pfm_post_xfmr: Skipping OC_COMPONENT add for existing key %v", keyName)
-							pfmDropPendingDelete(inParams, OC_COMPONENT_TBL, keyName)
-							continue
-						}
-					}
-					log.Infof("pfm_post_xfmr: Adding key %v to OC_COMPONENT_TBL", keyName)
-					retDbDataMap[OC_COMPONENT_TBL][keyName] = db.Value{} // empty value marks new entry
-				}
-			}
-		}
-	}
-
-	// ---------- DELETE ----------
 	if inParams.oper == DELETE {
 		pathInfo := NewPathInfo(inParams.requestUri)
 		keyName := pathInfo.Var("name")
+		_, childWholeRow := pfmChildDeleteTarget(inParams.requestUri)
 
-		// Determine table from URI path segments (not component name prefixes like TRANSCEIVER-*).
-		var tableTsName string
-		childTbl, childWholeRow := pfmChildDeleteTarget(inParams.requestUri)
-		switch {
-		case childTbl != "":
-			tableTsName = childTbl
-		case strings.Contains(inParams.requestUri, "TRANSCEIVER") &&
-			!strings.Contains(inParams.requestUri, "transceiver") &&
-			!isPfmComponentInstanceDelete(inParams.requestUri):
-			tableTsName = TRANSCEIVER_TBL
-		}
-
-		if childTbl != "" && !childWholeRow {
-			log.Infof("pfm_post_xfmr: field-level delete below %v, leaving rows as translated", childTbl)
-			log.Infof("pfm_post_xfmr: Updated dbDataMap: %+v", retDbDataMap)
-			return nil
-		}
-
-		if tableTsName != "" {
-			if retDbDataMap[tableTsName] == nil {
-				retDbDataMap[tableTsName] = make(map[string]db.Value)
-			}
-
-			if keyName != "" {
-				log.Infof("pfm_post_xfmr: Marking key %v in %v for deletion", keyName, tableTsName)
-				retDbDataMap[tableTsName][keyName] = db.Value{} // marks deletion
-
-				if childTbl != "" && !pfmOtherChildRowExists(inParams.d, childTbl, keyName) {
-					log.Infof("pfm_post_xfmr: No other child rows for %v, deleting it from OC_COMPONENT", keyName)
-					if retDbDataMap[OC_COMPONENT_TBL] == nil {
-						retDbDataMap[OC_COMPONENT_TBL] = make(map[string]db.Value)
-					}
-					retDbDataMap[OC_COMPONENT_TBL][keyName] = db.Value{}
-				}
-			} else {
-				log.Infof("pfm_post_xfmr: Clearing all entries in table %v", tableTsName)
-				retDbDataMap[tableTsName] = make(map[string]db.Value) // clears table
-			}
-		}
-		// DELETE ALL CASE
-		if tableTsName == "" && keyName == "" {
-			log.Infof("pfm_post_xfmr: DELETE ALL detected, wiping OC_COMPONENT and TRANSCEIVER tables")
+		if !childWholeRow && keyName == "" {
+			log.Infof("pfm_post_xfmr: DELETE ALL detected, wiping OC_COMPONENT, OCH and TRANSCEIVER")
 			retDbDataMap[OC_COMPONENT_TBL] = make(map[string]db.Value)
+			retDbDataMap[OCH_TBL] = make(map[string]db.Value)
 			retDbDataMap[TRANSCEIVER_TBL] = make(map[string]db.Value)
 		}
 		// Main delete xlate may enumerate all OC_COMPONENT keys; keep only this component.
@@ -374,7 +499,7 @@ var pfm_post_xfmr PostXfmrFunc = func(inParams XfmrParams) error {
 			retDbDataMap[OC_COMPONENT_TBL] = map[string]db.Value{keyName: db.Value{}}
 
 			if inParams.d != nil {
-				for _, childTbl := range []string{TRANSCEIVER_TBL} {
+				for _, childTbl := range []string{OCH_TBL, TRANSCEIVER_TBL} {
 					existing, err := inParams.d.GetEntry(&db.TableSpec{Name: childTbl}, db.Key{Comp: []string{keyName}})
 					if err == nil && existing.IsPopulated() {
 						log.Infof("pfm_post_xfmr: Also deleting key %v from %v", keyName, childTbl)
